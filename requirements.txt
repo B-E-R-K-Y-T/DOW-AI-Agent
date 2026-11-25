@@ -16,9 +16,3 @@ structlog~=26.1.0
 django-structlog~=10.1.0
 django-cors-headers~=4.9.0
 django-health-check~=4.5.1
-celery~=5.6.3
-redis~=8.1.0
-django-modern-rest[msgspec,openapi,jwt]~=0.16.0
-python-ldap @ https://github.com/cgohlke/python-ldap-build/releases/download/v3.4.7/python_ldap-3.4.7-cp312-cp312-win_amd64.whl
-django-auth-ldap~=5.4.0
-msgspec~=0.22.0

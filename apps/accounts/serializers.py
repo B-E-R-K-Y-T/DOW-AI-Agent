@@ -14,8 +14,4 @@ class UserSerializer(serializers.ModelSerializer):
             'first_name',
             'last_name',
             'email',
-            'department',
-            'company',
-            'full_name',
-            'title',
         ]
