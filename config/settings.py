@@ -30,10 +30,6 @@ SECRET_KEY = config('SECRET_KEY', default='django-insecure-fallback-key-for-dev'
 DEBUG = config('DEBUG', default=True, cast=bool)
 
 PROJECT_NAME = config('PROJECT_NAME', cast=str)
-API_RESPONSE_CODE_PREFIX = config('API_RESPONSE_CODE_PREFIX', cast=str)
-API_RESPONSE_DEFAULT_ERR_MESSAGE = config('API_RESPONSE_DEFAULT_ERR_MESSAGE', cast=str)
-API_RESPONSE_DEFAULT_CODE = config('API_RESPONSE_DEFAULT_CODE', cast=int)
-API_RESPONSE_DEFAULT_DRF_CODE = config('API_RESPONSE_DEFAULT_DRF_CODE', cast=int)
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
 
@@ -218,10 +214,6 @@ REST_FRAMEWORK = {
     'MAX_PAGE_SIZE': PAGINATION_MAX_PAGE_SIZE,
     'DEFAULT_PAGINATION_CLASS': 'apps.api.pagination.GlobalPagination',
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
-    'EXCEPTION_HANDLER': 'apps.msr_response_builders.exceptions.handler.msr_api_exception_handler',
-    'DEFAULT_RENDERER_CLASSES': [
-        'apps.msr_response_builders.renderers.json.MSRAPIJSONRenderer',
-    ],
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
         'rest_framework.throttling.UserRateThrottle',
