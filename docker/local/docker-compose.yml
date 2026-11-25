@@ -1,0 +1,23 @@
+services:
+  dow-ai-api:
+    image: dow-ai:latest
+    build:
+      context: ../..
+      dockerfile: docker/local/Dockerfile
+    container_name: dow-ai-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - ../../.env
+    volumes:
+      - ../../:/app # В продакшене лучше убрать
+      - ../../logs:/app/logs
+    command: python manage.py runserver 0.0.0.0:8000
+    restart: unless-stopped
+    networks:
+      - dow-ai-network
+
+networks:
+ dow-ai-network:
+    name: dow-ai-network
+    external: true

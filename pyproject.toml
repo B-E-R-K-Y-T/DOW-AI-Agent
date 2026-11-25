@@ -1,0 +1,55 @@
+[tool.ruff]
+# Включенные правила
+lint.select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "DJ",  # django
+    "YTT", # flake8-2020
+    "RUF", # ruff-specific rules
+]
+
+# Игнорируемые правила
+lint.ignore = [
+    "E501",  # line too long (обрабатывается black или форматером)
+    "B008",  # do not perform function calls in argument defaults
+    "B905",  # `zip()` without an explicit `strict=` parameter
+    "DJ008", # django: Sending emails with `send_mail`
+    "RUF001", # кириллица в строках
+    "RUF002", # кириллица в докстрингах
+    "RUF003", # кириллица в комментариях
+]
+
+# Исключаемые файлы и директории
+exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    "*.pyc",
+    "*.so",
+    "build",
+    "dist",
+    "migrations",
+    "static",
+    "media",
+    "node_modules",
+    "*.sqlite3",
+    "*.log",
+]
+
+# Максимальная длина строки
+line-length = 120
+
+# Настройки форматера
+[tool.ruff.format]
+quote-style = "single"
+line-ending = "auto"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint.flake8-type-checking]
+exempt-modules = ["ffmpeg"]
