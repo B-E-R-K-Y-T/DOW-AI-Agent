@@ -5,14 +5,13 @@ from rest_framework.validators import UniqueTogetherValidator
 
 from apps.accounts.serializers import UserSerializer
 from apps.ai_workflows.models.config import WorkflowConfig
-from apps.ai_workflows.models.mission_scenario import CreateScenarioWorkflow
+from apps.ai_workflows.models.mission_scenario import CreateScenarioWorkflow, LuaFunction, Marker
 
 User: AbstractUser = get_user_model()
 
 
 class WorkflowAsyncTask(serializers.Serializer):
-    id = serializers.UUIDField()
-    state = serializers.CharField()
+    task_id = serializers.UUIDField()
     thread_id = serializers.UUIDField()
 
 
@@ -21,8 +20,42 @@ class ResumeWorkflowSerializer(serializers.Serializer):
     answer = serializers.CharField()
 
 
+class LuaFunctionSerializer(serializers.ModelSerializer):
+    workflow_id = serializers.PrimaryKeyRelatedField(source='workflow', queryset=CreateScenarioWorkflow.objects.all())
+
+    class Meta:
+        model = LuaFunction
+        fields = [
+            'id',
+            'created_at',
+            'updated_at',
+            'name',
+            'description',
+            'code',
+            'workflow_id',
+        ]
+
+
+class MarkerSerializer(serializers.ModelSerializer):
+    workflow_id = serializers.PrimaryKeyRelatedField(source='workflow', queryset=CreateScenarioWorkflow.objects.all())
+
+    class Meta:
+        model = Marker
+        fields = [
+            'id',
+            'created_at',
+            'updated_at',
+            'name',
+            'description',
+            'is_trigger',
+            'workflow_id',
+        ]
+
+
 class CreateScenarioWorkflowSerializer(serializers.ModelSerializer):
     config_id = serializers.PrimaryKeyRelatedField(source='config', queryset=WorkflowConfig.objects.all())
+    markers = MarkerSerializer(read_only=True, many=True)
+    lua_functions = MarkerSerializer(read_only=True, many=True)
 
     class Meta:
         model = CreateScenarioWorkflow
@@ -31,6 +64,11 @@ class CreateScenarioWorkflowSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
             'config_id',
+            'scenario',
+            'gameplay',
+            'video_scenario',
+            'markers',
+            'lua_functions',
         ]
 
 

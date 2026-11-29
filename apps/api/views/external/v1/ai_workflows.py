@@ -54,12 +54,12 @@ class WorkflowConfigModelViewSet(RoleBasedFilterQuerySetMixin, viewsets.ModelVie
         instance = self.get_object()
         thread_id = uuid.uuid4()
         async_result: AsyncResult = start_workflow_by_user_task.delay(instance.type, request.user.pk, thread_id)
-        serializer = WorkflowAsyncTask({'id': async_result.id, 'state': async_result.state, 'thread_id': thread_id})
+        serializer = WorkflowAsyncTask({'task_id': async_result.id, 'thread_id': thread_id})
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
-        summary='Перезапустить ИИ сценарий',
+        summary='Возобновить ИИ сценарий',
         request=ResumeWorkflowSerializer,
         responses={status.HTTP_201_CREATED: WorkflowAsyncTask},
     )
@@ -71,7 +71,7 @@ class WorkflowConfigModelViewSet(RoleBasedFilterQuerySetMixin, viewsets.ModelVie
         thread_id = serializer_in.validated_data['thread_id']
         answer = serializer_in.validated_data['answer']
         async_result: AsyncResult = resume_workflow_by_user_task.delay(instance.type, answer, thread_id)
-        serializer = WorkflowAsyncTask({'id': async_result.id, 'state': async_result.state, 'thread_id': thread_id})
+        serializer = WorkflowAsyncTask({'task_id': async_result.id, 'thread_id': thread_id})
 
         return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
 
