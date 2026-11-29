@@ -4,17 +4,16 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 
 from apps.ai_workflows.models.config import WorkflowConfig
-from apps.ai_workflows.service.workflows.starters import AbstractWorkflowStarter, CreateScenarioStarter
+from apps.ai_workflows.service.workflows.runners import AbstractWorkflowRunner, CreateScenarioRunner
 
 User: AbstractUser = get_user_model()
 
-
-_strategy: dict[WorkflowConfig.WorkflowType, type[AbstractWorkflowStarter]] = {
-    WorkflowConfig.WorkflowType.SCENARIO_CREATE: CreateScenarioStarter,
+_strategy: dict[WorkflowConfig.WorkflowType, type[AbstractWorkflowRunner]] = {
+    WorkflowConfig.WorkflowType.SCENARIO_CREATE: CreateScenarioRunner,
 }
 
 
-def get_workflow_starter_cls(strategy: WorkflowConfig.WorkflowType) -> type[AbstractWorkflowStarter]:
+def get_workflow_starter_cls(strategy: WorkflowConfig.WorkflowType) -> type[AbstractWorkflowRunner]:
     starter = _strategy[strategy]
 
     return starter

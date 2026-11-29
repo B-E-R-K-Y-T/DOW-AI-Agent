@@ -17,15 +17,32 @@ class Status(StrEnum):
     INTERRUPT = auto()
 
 
-class AbstractWorkflowStarter(ABC):
+class AbstractWorkflowRunner(ABC):
     def __init__(self, thread_id: uuid.UUID):
         self.thread_id = str(thread_id)
 
     @abstractmethod
-    def start(self, user: AbstractUser): ...
+    def get_workflow(self): ...
 
-    @abstractmethod
-    def resume(self, answer: str): ...
+    def start(self, user: AbstractUser):
+        logger.info(f'start: {self.thread_id}')
+        config = {'configurable': {'thread_id': self.thread_id}}
+
+        with get_checkpointer() as checkpointer:
+            graph = self.get_workflow().compile(checkpointer=checkpointer)
+            result = graph.invoke({'owner_id': user.pk, 'thread_id': self.thread_id}, config=config)
+
+        return self.build_result(result)
+
+    def resume(self, answer: str):
+        logger.info(f'resume: {self.thread_id}')
+        config = {'configurable': {'thread_id': self.thread_id}}
+
+        with get_checkpointer() as checkpointer:
+            graph = self.get_workflow().compile(checkpointer=checkpointer)
+            result = graph.invoke(Command(resume=answer), config=config)
+
+        return self.build_result(result)
 
     def convert_interrupt_to_dict(self, interrupt: Interrupt):
         return {
@@ -45,23 +62,6 @@ class AbstractWorkflowStarter(ABC):
         }
 
 
-class CreateScenarioStarter(AbstractWorkflowStarter):
-    def start(self, user: AbstractUser):
-        logger.info(f'start: {self.thread_id}')
-        config = {'configurable': {'thread_id': self.thread_id}}
-
-        with get_checkpointer() as checkpointer:
-            graph = create_scenario_workflow.compile(checkpointer=checkpointer)
-            result = graph.invoke({'owner_id': user.pk, 'thread_id': self.thread_id}, config=config)
-
-        return self.build_result(result)
-
-    def resume(self, answer: str):
-        logger.info(f'resume: {self.thread_id}')
-        config = {'configurable': {'thread_id': self.thread_id}}
-
-        with get_checkpointer() as checkpointer:
-            graph = create_scenario_workflow.compile(checkpointer=checkpointer)
-            result = graph.invoke(Command(resume=answer), config=config)
-
-        return self.build_result(result)
+class CreateScenarioRunner(AbstractWorkflowRunner):
+    def get_workflow(self):
+        return create_scenario_workflow
