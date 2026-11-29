@@ -25,13 +25,13 @@ User: AbstractUser = get_user_model()
 
 def ai_hello(state: AgentState):
     logger.info(state)
-    w = get_workflow_config(WorkflowConfig.WorkflowType.SCENARIO_CREATE, state['owner_id'])
+    config = get_workflow_config(WorkflowConfig.WorkflowType.SCENARIO_CREATE, state['owner_id'])
 
     logger.info('ai_hello')
     logger.info(state['thread_id'])
     prompt_template = ChatPromptTemplate.from_messages(
         [
-            SystemMessage(content=w.system_prompt),
+            SystemMessage(content=config.system_prompt),
             (
                 'human',
                 'Держи описание сюжета карты от пользователя: "{text}".\n'
@@ -49,7 +49,7 @@ def ai_hello(state: AgentState):
 
     logger.info(response.content)
 
-    CreateScenarioWorkflow.objects.create(config=w)
+    CreateScenarioWorkflow.objects.create(config=config)
     answer = interrupt('Уточните пожалуйста еще немного деталей ролика')
     logger.info(answer)
 
