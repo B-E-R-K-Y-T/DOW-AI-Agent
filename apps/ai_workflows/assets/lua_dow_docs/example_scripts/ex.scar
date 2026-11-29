@@ -1,0 +1,633 @@
+import("ScarUtil.scar")
+import("WXPScarUtil.scar")
+function OnGameSetup()
+	Setup_Player(0, "Tau Research Forces", "tau_race", 0)
+	Setup_Player(1, "BERKYT", "tau_race", 1)
+	Setup_Player(2, "BERKYT", "eldar_race", 2)
+	Setup_Player(3, "Tau Research Forces", "tau_race", 0)
+	g_player_1 = World_GetPlayerAt(0)
+	g_player_2_necron = World_GetPlayerAt(1)
+	g_player_3_eldar = World_GetPlayerAt(2)
+	g_player_4_teammate = World_GetPlayerAt(3)
+	Misc_PlayerTeamColor(g_player_1, "default_2")
+	Misc_PlayerTeamColor(g_player_2_necron, "default_2")
+	Misc_PlayerTeamColor(g_player_3_eldar, "default_5")
+	Misc_PlayerTeamColor(g_player_4_teammate, "default_2")
+	g_debug_on = false
+	g_check_triggers = {}
+	g_count_reinforcements = 0
+	g_count_wave_eldar_attack = 0
+	g_timer_wave_eldar_attack = 0
+	g_interval_wave_eldar_attack = 45
+	g_count_eldar_waves = 0
+	g_id_ping_final_dropship = nil
+	g_enable_reinforcements = false
+	g_is_first_attack_was = false
+	g_enable_eldar_wave = false
+	g_is_necron_awake = false
+	g_is_final_outro = false
+	g_sg_eldar_wave = "sg_eldar_wave"
+	g_sg_necron_wave = "sg_necron_wave"
+	g_sg_necron_restored_monolith_squad = "sg_necron_restored_monolith_squad"
+	g_sg_player_builders = "sg_player_builders"
+	g_squad_stuck_delete_time = 60 * 2 + 15
+	g_table_squad_stuck_timer = {}
+	g_follow_builders_to_drone = false
+	g_table_tasks_id = {
+		dron_not_dead_task_id = 11071585,
+		builders_not_dead_task_id = 11071588,
+		destroy_turret = 11071591,
+		save_tank_factory = 11071594,
+		not_leave_base = 11071600,
+		leave_base = 11071597,
+	}
+end
+function OnInit()
+	EGroup_DeSpawn("eg_dropship_reinforcements_tau_spawn")
+	EGroup_DeSpawn("eg_dropship_final")
+	Rule_SetupMusicPlaylist()
+	Fade_Start(2, true)
+	Util_CreateSquadsAtMarkerEx(g_player_4_teammate, "sg_tau_drone_squad_1", "tau_drone_squad", "mkr_start_drone", 1,1,1)
+	Util_StartNIS( EVENTS.NIS_Opening ) 
+	Fade_Start( 2, true )
+	Player_SetAllResources(g_player_1, 0, 0)
+	Rule_AddOneShot(SpawnDebugArmy, 1)
+	Rule_AddOneShot(function() Util_MissionTitle("Special thanks to MASTER MARVELOUS") end, 35)
+	Rule_Add(Debug)
+	Rule_Add(CheckPilonSee)
+	Rule_Add(CheckBaseSee)
+	Rule_Add(NecronTurretActiveTrigger)
+	Rule_Add(GameOverIfDronDead)
+	Rule_Add(CheckCaptureSp)
+	Rule_Add(ChecksgEngineerPathfinderDead)
+	Rule_Add(CheckTauTurretsDead)
+	Rule_Add(CheckReinforcementsCountGameOver)
+	Rule_Add(CheckTankFactoryDestroy)
+	Rule_Add(CheckForbiddenTerritoryGameOver)
+	Rule_Add(CheckFirstAttackEldarIsDead)
+	Rule_Add(SpawnEldarWave)
+	Rule_Add(GameOverIfBuildersDead)
+	Rule_Add(CheckNecronAwakening)
+	Rule_Add(CheckFinalFlayedsTrigger)
+	Rule_Add(CheckFinalFlayedsTriggerBaseTau)
+	Rule_Add(InfHealthMono)
+	Rule_AddInterval(Rule_Reinforcements, 20)
+	Rule_AddInterval(TimerEldarWave, 1)
+	Rule_AddInterval(Rule_DialogsEldarAttack, 1)
+	Rule_AddInterval(CheckIsUnderAttackBuilders, 1)
+	Rule_AddInterval(RuleFollowBuildersToDrone, 3)
+	Rule_AddInterval(DebugPrintInfoAboutVariables, 5)
+	Cpu_Enable(g_player_2_necron, false)
+	Cpu_Enable(g_player_3_eldar, false)
+	Cpu_Enable(g_player_4_teammate, false)
+	EGroup_ForceAddOn("eg_mono", "addon_necron_hq_2")
+end
+Scar_AddInit(OnInit)
+function TaskDronNotDead()
+	local obj_table = {title_id = g_table_tasks_id.dron_not_dead_task_id, short_desc_id = 11071586, help_tip_id = 11071587}
+	Objective_Add(obj_table, true)
+end
+function TaskBuildersNotDead()
+	local obj_table = {title_id = g_table_tasks_id.builders_not_dead_task_id, short_desc_id = 11071589, help_tip_id = 11071590}
+	Objective_Add(obj_table, true)
+end
+function TaskDestroyTurret()
+	local obj_table = {title_id = g_table_tasks_id.destroy_turret, short_desc_id = 11071592, help_tip_id = 11071593}
+	Objective_Add(obj_table, true)
+end
+function TaskSaveTankFactory()
+	local obj_table = {title_id = g_table_tasks_id.save_tank_factory, short_desc_id = 11071595, help_tip_id = 11071596}
+	Objective_Add(obj_table, false)
+end
+function TaskLeaveBase()
+	local obj_table = {title_id = g_table_tasks_id.leave_base, short_desc_id = 11071598, help_tip_id = 11071599}
+	Objective_Add(obj_table, false)
+end
+function TaskNotLeaveBase()
+	local obj_table = {title_id = g_table_tasks_id.not_leave_base, short_desc_id = 11071601, help_tip_id = 11071602}
+	Objective_Add(obj_table, false)
+end
+function TimerEldarWave()
+	if not SGroup_Exists(g_sg_eldar_wave) then
+		return
+	end
+	CheckingSquadStuck(g_sg_eldar_wave)
+	PrintDebug("SGroup_GetAvgHealth(g_sg_eldar_wave) = "..tostring(SGroup_GetAvgHealth(g_sg_eldar_wave)))
+	if SGroup_GetAvgHealth(g_sg_eldar_wave) > 0 then
+		return
+	end
+	g_timer_wave_eldar_attack = g_timer_wave_eldar_attack + 1
+	PrintDebug("g_timer_wave_eldar_attack = "..g_timer_wave_eldar_attack)
+end
+function RuleFollowBuildersToDrone()
+	if g_follow_builders_to_drone then
+		local sg_tau_drone_squad = "sg_tau_drone_squad_1"
+		SGroup_CreateIfNotFound(sg_tau_drone_squad)
+		if SGroup_GetAvgHealth(sg_tau_drone_squad) > 0 then
+			Cmd_MoveToSGroup(g_sg_player_builders, sg_tau_drone_squad)
+		end
+	end	
+end
+function CheckIsUnderAttackBuilders()
+	if g_is_necron_awake then
+		return
+	end
+	if SGroup_IsUnderAttack(g_sg_player_builders, false) then 
+		if g_check_triggers["player_builders_under_attack_event_was"] then
+			return
+		end
+		Util_StartNIS(EVENTS.NIS_Builders_is_under_attack) 
+		Ping_Position(SGroup_GetPosition(g_sg_player_builders), false, attack)
+		g_check_triggers["player_builders_under_attack_event_was"] = true
+	else
+		if g_check_triggers["player_builders_under_attack_event_was"] then
+			Rule_AddOneShot(function() g_check_triggers["player_builders_under_attack_event_was"] = false end, 10)
+		end 
+	end
+end
+function InfHealthMono()
+	if SGroup_Exists(g_sg_necron_restored_monolith_squad) then
+		SGroup_SetAvgHealth(g_sg_necron_restored_monolith_squad, 1)
+	end
+end	
+function StartNecronAwakening()
+	SGroup_SetAvgHealth("sg_tau_drone_squad_1", 1)
+	Util_StartNIS(EVENTS.NIS_Necron_Awakening) 
+	Util_StartNIS(EVENTS.NIS_Evacuation) 
+	function SpawnMono()
+		EGroup_DeSpawn("eg_mono")
+		Util_CreateSquadsAtMarkerEx(g_player_2_necron, g_sg_necron_restored_monolith_squad, "necron_restored_monolith_squad", "mkr_mono_spawn", 1 , 1)
+		Cmd_JumpToMarker(g_sg_necron_restored_monolith_squad, "mkr_mono_jump")
+		Rule_AddOneShot(function() Cmd_JumpToMarker(g_sg_necron_restored_monolith_squad, "mkr_mono_jump_2") end, 60)
+		Rule_AddOneShot(function() Cmd_AttackMoveMarker(g_sg_necron_restored_monolith_squad, "mkr_necron_attack") end, 60 + 10)
+	end
+	function StartNecronSpam()	
+		if g_is_final_outro then
+			return
+		end 
+		local switch_spawn = World_GetRand(1, 3)
+		if switch_spawn == 1 then
+			for i=1,2 do
+				Util_CreateSquadsAtMarkerEx(g_player_2_necron, g_sg_necron_wave, "necron_basic_warrior_squad", "mkr_necron_army_spawn_"..i, 1 , 9)
+			end
+		end
+		if switch_spawn == 2 then
+			for i=1,2 do
+				Util_CreateSquadsAtMarkerEx(g_player_2_necron, g_sg_necron_wave, "necron_immortal_squad", "mkr_necron_army_spawn_"..i, 1 , 9)
+			end		
+		end
+		if switch_spawn == 3 then
+			for i=1,2 do
+				Util_CreateSquadsAtMarkerEx(g_player_2_necron, g_sg_necron_wave, "necron_wraith_squad", "mkr_necron_army_spawn_"..i, 1 , 9)
+			end
+		end
+		Cmd_AttackMoveMarker(g_sg_necron_wave, "mkr_necron_attack")
+	end
+	Rule_AddOneShot(SpawnMono, 20)
+	Rule_AddInterval(StartNecronSpam, 20)
+	Rule_AddOneShot(function() Util_StartNIS(EVENTS.NIS_Final_Scream_Warrioirs) end, 30)
+	g_is_necron_awake = true
+	function AddFinalTask()
+		Rule_Add(CheckFinalTrigger)
+	end
+	Rule_AddOneShot(InitFinalTask, 22)
+	Rule_AddOneShot(AddFinalTask, 25)
+	function TaskManage()
+		Objective_SetState ( g_table_tasks_id.builders_not_dead_task_id,  OS_Complete  )
+		TaskLeaveBase()
+	end 
+	Rule_AddOneShot(TaskManage, 25)
+end
+function InitFinalTask()
+	Util_StartNIS(EVENTS.NIS_Final_Task_Evacuation) 
+	g_id_ping_final_dropship = Ping_Marker("mkr_ping_final_dropship", true, attack)
+	EGroup_ReSpawn("eg_dropship_final")
+end	
+function CheckFinalTrigger()
+	if not g_is_necron_awake then
+		return
+	end
+	local mkr = "mkr_final_trigger"
+	if g_check_triggers[mkr] then
+		return
+	end
+	if PlayerHasAnySquadAtMarker(g_player_1, mkr) then
+		g_is_final_outro = true
+		if SGroup_Exists(g_sg_necron_wave) then
+			SGroup_DestroyAllSquads(g_sg_necron_wave)
+		end
+		Objective_SetState ( g_table_tasks_id.leave_base,  OS_Complete  )
+		Ping_Stop(g_id_ping_final_dropship)
+		mkr_destroy_all = "mkr_destroy_all_units"
+		DestroyAll(mkr_destroy_all, mkr_destroy_all)
+		Util_StartNIS( EVENTS.NIS_Outro ) 
+		g_check_triggers[mkr] = true
+	end
+end	
+function CheckNecronAwakening()
+	if g_check_triggers["necron_awakening"] then
+		return
+	end
+	if g_count_eldar_waves > 2 then
+		Rule_AddOneShot(StartNecronAwakening, 15)
+		g_check_triggers["necron_awakening"] = true
+	end
+end
+function CheckReinforcementsCountGameOver()
+	if g_is_final_outro then
+		return
+	end
+	local sg_reinforcements_tau_spawn = "sg_reinforcements_tau_spawn"
+	SGroup_CreateIfNotFound(sg_reinforcements_tau_spawn)
+	if g_count_reinforcements >= 2 and SGroup_GetAvgHealth(sg_reinforcements_tau_spawn) <= 0 then
+		Util_StartNIS(EVENTS.NIS_Reinforcements_limit_game_over) 
+		g_enable_reinforcements = false
+		return 
+	end
+end
+function SpawnEldarWave()
+	if g_is_necron_awake then
+		return
+	end 
+	if g_timer_wave_eldar_attack < g_interval_wave_eldar_attack then
+		return
+	end
+	g_timer_wave_eldar_attack = 0
+	if not g_enable_eldar_wave then 
+		return
+	end
+	if not SGroup_Exists(g_sg_eldar_wave) then
+		return
+	end
+	if SGroup_GetAvgHealth(g_sg_eldar_wave) > 0 then
+		return
+	end
+	g_count_wave_eldar_attack = g_count_wave_eldar_attack + 1
+	local switch_wave_mode = World_GetRand(1, 2)
+	PrintDebug("switch_wave_mode="..tostring(switch_wave_mode))
+	Util_StartNIS( EVENTS.NIS_Spawn_Eldar_Wave ) 
+	if switch_wave_mode == 1 then
+		local spawn_mkr = "mkr_eldar_army_spawn"
+		local attack_mkr = "mkr_eldar_attack"
+		Util_CreateSquadsAtMarkerEx(g_player_3_eldar, g_sg_eldar_wave, "eldar_squad_banshees", spawn_mkr, World_GetRand(2, 3),9)
+		Util_CreateSquadsAtMarkerEx(g_player_3_eldar, g_sg_eldar_wave, "eldar_squad_dark_reapers", spawn_mkr, World_GetRand(1, 3),9)
+		Util_CreateSquadsAtMarkerEx(g_player_3_eldar, g_sg_eldar_wave, "eldar_guardian_squad", spawn_mkr, World_GetRand(2, 3),9)
+		Util_CreateSquadsAtMarkerEx(g_player_3_eldar, g_sg_eldar_wave, "eldar_squad_falcon_grav_tank", spawn_mkr, World_GetRand(1, 2),9)
+		Util_CreateSquadsAtMarkerEx(g_player_3_eldar, g_sg_eldar_wave, "eldar_squad_fire_dragon", spawn_mkr, World_GetRand(2, 3),9)
+		Util_CreateSquadsAtMarkerEx(g_player_3_eldar, g_sg_eldar_wave, "eldar_squad_wraithlord", spawn_mkr, World_GetRand(3, 4),9)
+		Cmd_AttackMoveMarker(g_sg_eldar_wave, attack_mkr)
+	else
+		local spawn_mkr = "mkr_eldar_spiders_spawn_3"
+		local attack_mkr = "mkr_eldar_attack_2"
+		local jump_mkr = "mkr_eldar_spiders_jump_3_random_"..World_GetRand(1, 2)
+		Util_CreateSquadsAtMarkerEx(g_player_3_eldar, g_sg_eldar_wave, "eldar_squad_warp_spider", spawn_mkr, 2,9)
+		Cmd_JumpToMarker(g_sg_eldar_wave, jump_mkr)
+		Rule_AddOneShot(function() Cmd_AttackMoveMarker(g_sg_eldar_wave, attack_mkr) end, 2)
+		if World_GetRand(1, 5) == 1 or g_debug_on then
+			Util_CreateSquadsAtMarkerEx(g_player_3_eldar, "sg_eldar_squad_warp_spider_rear_spawn", "eldar_squad_warp_spider", "mkr_eldar_spiders_spawn", 1,2)
+			Cmd_JumpToMarker("sg_eldar_squad_warp_spider_rear_spawn", "mkr_eldar_spiders_jump")
+			Rule_AddOneShot(function() Cmd_AttackSGroup("sg_eldar_squad_warp_spider_rear_spawn", g_sg_player_builders) end, 2)
+		end	
+		Util_StartNIS( EVENTS.NIS_Eldar_rear ) 
+	end
+	g_count_eldar_waves = g_count_eldar_waves + 1
+end	
+function CheckFirstAttackEldarIsDead()
+	if not g_is_first_attack_was then
+		return
+	end
+	if g_check_triggers["sg_first_attack"] then
+		return
+	end
+	local sg_first_attack = {	
+		 sg_eldar_squad_wraithlord_1 = "sg_eldar_squad_wraithlord_1",
+		 sg_eldar_squad_warp_spider_1 = "sg_eldar_squad_warp_spider_1",
+		 sg_eldar_squad_warp_spider_2 = "sg_eldar_squad_warp_spider_2",
+	}
+	for sg in pairs(sg_first_attack) do
+		if not SGroup_Exists(sg) then
+			return
+		end
+		if SGroup_GetAvgHealth(sg) > 0 then
+			return
+		end
+	end
+	g_enable_eldar_wave = true
+	g_follow_builders_to_drone = true
+	g_check_triggers["sg_first_attack"] = true 
+	Util_StartNIS( EVENTS.NIS_First_Eldar_Attack_Is_Dead ) 
+end
+function CheckForbiddenTerritoryGameOver()
+	local mkr = "mkr_forbidden_territory"
+	if g_check_triggers[mkr] then
+		return
+	end
+	if PlayerHasAnySquadAtMarker(g_player_1, mkr) then
+		Objective_SetState ( g_table_tasks_id.not_leave_base,  OS_Failed )
+		Util_StartNIS( EVENTS.NIS_Forbidden_Territory_Game_Over ) 
+		g_check_triggers[mkr] = true
+	end
+end
+function Rule_DialogsEldarAttack()
+	if g_count_eldar_waves == 1 then	
+		if g_check_triggers["el_attack_1"] then
+			return
+		end
+		Util_StartNIS( EVENTS.NIS_Dialog_First_Eldar_Attack )
+		g_check_triggers["el_attack_1"] = true
+	end
+	if g_count_eldar_waves == 2 then	
+		if g_check_triggers["el_attack_2"] then
+			return
+		end
+		Util_StartNIS( EVENTS.NIS_Dialog_PreLast_Eldar_Attack )
+		g_check_triggers["el_attack_2"] = true
+	end
+	if g_count_eldar_waves == 3 then	
+		if g_check_triggers["el_attack_3"] then
+			return
+		end
+		Util_StartNIS( EVENTS.NIS_Dialog_Last_Eldar_Attack )
+		g_check_triggers["el_attack_3"] = true
+	end
+end
+function Rule_Reinforcements()
+	if g_is_necron_awake then
+		return
+	end
+	if not g_enable_reinforcements then
+		return
+	end
+	local sg_reinforcements_tau_spawn = "sg_reinforcements_tau_spawn"
+	SGroup_CreateIfNotFound(sg_reinforcements_tau_spawn)
+	if SGroup_GetAvgHealth(sg_reinforcements_tau_spawn) > 0 then
+		return
+	end
+	g_count_reinforcements = g_count_reinforcements + 1
+	Util_CreateSquadsAtMarkerEx(g_player_1, sg_reinforcements_tau_spawn, "tau_honor_guard_fire_warrior_squad_advance_sp", "mkr_reinforcements_tau_spawn", 2,5)
+	Util_CreateSquadsAtMarkerEx(g_player_1, sg_reinforcements_tau_spawn, "tau_broadside_battlesuit_squad", "mkr_reinforcements_tau_spawn", 2,2)
+	Util_CreateSquadsAtMarkerEx(g_player_1, sg_reinforcements_tau_spawn, "tau_pathfinder_squad", "mkr_reinforcements_tau_spawn", 1,3)
+	Ping_Marker("mkr_reinforcements_tau_spawn", false, attack)
+	if EGroup_GetAvgHealth("eg_tanks_build") > 0 then
+		Util_CreateSquadsAtMarkerEx(g_player_1, sg_reinforcements_tau_spawn, "tau_hammerhead_gunship_squad", "mkr_tanks_spawn", 1,1)
+		Ping_Marker("mkr_tanks_spawn", false, attack)
+	end
+	Util_StartNIS(EVENTS.NIS_Reinforcements) 
+end
+function Rule_SetupMusicPlaylist()
+	t_music = {"MU_IG_THEME_Nightbringer", "MU_IG_STR_Necron", "MU_IG_STR_Necron_perc", "MU_IG_STR_Necron_perc_brass", "MU_IG_STR_Necron_perc_str"}
+	Playlist_Manager( PC_Music, t_music, true, true , {20, 40})
+	t_ambient_sound = {"Snowy_wind_1"}
+	Playlist_Manager( PC_Ambient, t_ambient_sound, true, true , {2, 4})	
+end
+function GameOverIfDronDead()
+	if g_is_final_outro then
+		return
+	end 
+	if g_check_triggers["drone_is_dead"] then
+		return
+	end
+	if SGroup_GetAvgHealth("sg_tau_drone_squad_1") <= 0 then
+		g_check_triggers["drone_is_dead"] = true 
+		Objective_SetState ( g_table_tasks_id.dron_not_dead_task_id,  OS_Failed )
+		Util_StartNIS( EVENTS.NIS_I_m_blind ) 
+	end
+end
+function GameOverIfBuildersDead()
+	if g_is_necron_awake then
+		return
+	end
+	if g_check_triggers["builders_is_dead"] then
+		return
+	end
+	if SGroup_GetAvgHealth(g_sg_player_builders) <= 0 then
+		g_check_triggers["builders_is_dead"] = true 
+		Objective_SetState ( g_table_tasks_id.builders_not_dead_task_id,  OS_Failed )
+		Util_StartNIS( EVENTS.NIS_Builders_is_dead ) 
+	end
+end
+function StopPingPilonSee()
+	if g_ping_id_pilon_see ~= nil then
+		Ping_Stop(g_ping_id_pilon_see)
+	end
+end
+function CheckPilonSee()
+	local mkr = "mkr_pilon_see"
+	if g_check_triggers[mkr] then
+		return
+	end
+	if PlayerHasAnySquadAtMarker(g_player_1, mkr) then
+		g_ping_id_pilon_see = Ping_Marker("mkr_ping_pilon", true, attack)
+		Rule_AddOneShot(StopPingPilonSee, 4)
+		Util_StartNIS( EVENTS.NIS_See_necron_build ) 
+		g_check_triggers[mkr] = true
+	end
+end
+function CheckBaseSee()
+	local mkr = "mkr_see_base"
+	if g_check_triggers[mkr] then
+		return
+	end
+	if PlayerHasAnySquadAtMarker(g_player_1, mkr) then
+		Util_StartNIS( EVENTS.NIS_See_base ) 
+		g_check_triggers[mkr] = true
+	end
+end
+function NecronTurretActiveTrigger()
+	local mkr = "mkr_turret_activate_trigger"
+	if g_check_triggers[mkr] then
+		return
+	end
+	if PlayerHasAnySquadAtMarker(g_player_1, mkr) then
+		Util_StartNIS( EVENTS.NIS_Active_necron_turret ) 
+		EGroup_SetPlayerOwner("eg_tau_turret_base", g_player_2_necron)
+		TaskDestroyTurret()
+		g_check_triggers[mkr] = true
+	end
+end
+function WarpSpiderAttack()
+	Util_StartNIS( EVENTS.NIS_warp_spider_attack ) 
+	Util_CreateSquadsAtMarkerEx(g_player_3_eldar, "sg_eldar_squad_warp_spider", "eldar_squad_warp_spider", "mkr_eldar_spiders_spawn", 1,3)
+	Cmd_JumpToMarker("sg_eldar_squad_warp_spider", "mkr_eldar_spiders_jump")
+	SGroup_SetAvgHealth("sg_tau_drone_squad_1", 1)
+end
+function CheckCaptureSp()
+	if g_check_triggers["eg_sp_trigger_player_base"] then
+		return
+	end
+	if EGroup_IsCapturedByPlayer("eg_sp_trigger_player_base", g_player_4_teammate, true) then
+		Util_StartNIS( EVENTS.NIS_success_capture ) 
+		EGroup_SetPlayerOwner("eg_player_base", g_player_4_teammate)
+		SGroup_SetPlayerOwner(g_sg_player_builders, g_player_4_teammate)
+		Cmd_ConstructBlueprintOnEGroup(g_sg_player_builders, "tau_listening_post", "eg_sp_trigger_player_base")
+		Player_SetAllResources(g_player_1, 200, 200)
+		TaskBuildersNotDead()
+		Rule_AddOneShot(WarpSpiderAttack, 22)
+		g_check_triggers["eg_sp_trigger_player_base"] = true
+	end
+end
+function ChecksgEngineerPathfinderDead()
+	if g_check_triggers["sg_tau_pathfinder_squad_1"] then
+		return
+	end
+	if not SGroup_Exists("sg_tau_pathfinder_squad_1") then
+		return
+	end
+	if SGroup_GetAvgHealth("sg_tau_pathfinder_squad_1") <= 0 then
+		g_check_triggers["sg_tau_pathfinder_squad_1"] = true 
+		Util_StartNIS( EVENTS.NIS_EngineerPathfinderDead ) 
+	end
+end
+function CheckTankFactoryDestroy()
+	if g_check_triggers["CheckTankFactoryDestroy"] then
+		return
+	end
+	if not EGroup_Exists("eg_tanks_build") then
+		return
+	end
+	if EGroup_GetAvgHealth("eg_tanks_build") <= 0 then
+		g_check_triggers["CheckTankFactoryDestroy"] = true 
+		Objective_SetState ( g_table_tasks_id.save_tank_factory,  OS_Failed )
+		Util_StartNIS( EVENTS.NIS_Tank_Factory_Destroy ) 
+	end
+end
+function CheckFinalFlayedsTrigger()
+	if not g_is_necron_awake then
+		return
+	end
+	if g_check_triggers["mkr_final_flayeds_trigger"] then
+		return
+	end
+	if PlayerHasAnySquadAtMarker(g_player_1, "mkr_final_flayeds_trigger") then
+		for num=1,2 do
+			local sg = "sg_necron_flayed_one_squad_final_"..num
+			Util_CreateSquadsAtMarkerEx(g_player_2_necron, sg, "necron_flayed_one_squad", "mkr_flayed_final_"..num, 1, 999)
+			SGroup_DeSpawn(sg)
+			Squad_DeepStrikeToPos(SGroup_FromName(sg), "monolith", Marker_GetPosition(Marker_FromName("mkr_flayed_final_"..num, "basic_marker")))
+			Cmd_SetStance(sg, STANCE_Attack)
+		end
+		g_check_triggers["mkr_final_flayeds_trigger"] = true
+	end
+end
+function CheckFinalFlayedsTriggerBaseTau()
+	if not g_is_necron_awake then
+		return
+	end
+	if g_check_triggers["mkr_flayed_1"] then
+		return
+	end
+	if PlayerHasAnySquadAtMarker(g_player_1, "mkr_flayed_1") then
+		local sg = "sg_necron_flayed_one_squad_final_mkr_flayed_1"
+		Util_CreateSquadsAtMarkerEx(g_player_2_necron, sg, "necron_flayed_one_squad", "mkr_flayed_1", 1, World_GetRand(1, 3))
+		SGroup_DeSpawn(sg)
+		Squad_DeepStrikeToPos(SGroup_FromName(sg), "monolith", Marker_GetPosition(Marker_FromName("mkr_flayed_1", "basic_marker")))
+		Cmd_SetStance(sg, STANCE_Attack)
+		g_check_triggers["mkr_flayed_1"] = true
+	end
+end
+function AttachTankBuildToPlayer()
+	Util_StartNIS( EVENTS.NIS_Tau_Tank_Factory ) 
+	EGroup_SetPlayerOwner("eg_tanks_build", g_player_4_teammate)
+	Util_CreateSquadsAtMarkerEx(g_player_1, "sg_reinforcements_tau_spawn", "tau_hammerhead_gunship_squad", "mkr_tanks_spawn", 1,1)
+	TaskSaveTankFactory()
+	g_enable_reinforcements=true
+end
+function FirstEldarAttack()
+	Util_StartNIS( EVENTS.NIS_First_Eldar_Attack ) 
+	g_is_first_attack_was = true
+end
+function CheckTauTurretsDead()
+	if g_check_triggers["eg_tau_turret_base"] then
+		return
+	end
+	if EGroup_GetAvgHealth("eg_tau_turret_base") <= 0 then
+		Util_StartNIS( EVENTS.NIS_Tau_Turrets_Dead ) 
+		Objective_SetState ( g_table_tasks_id.destroy_turret,  OS_Complete  )
+		TaskNotLeaveBase()
+		Rule_AddOneShot(AttachTankBuildToPlayer, 65)
+		Rule_AddOneShot(FirstEldarAttack, 90)
+		g_check_triggers["eg_tau_turret_base"] = true
+	end
+end
+function PlayerHasAnySquadAtMarker(playerId, mkr)
+    local sgName = "sg_phasam_17684187"
+    SGroup_CreateIfNotFound(sgName)
+    SGroup_Clear(sgName)
+    Player_GetAllSquadsNearMarker(playerId, sgName, mkr)
+    if (SGroup_Count(sgName) > 0) then
+        return true
+    end
+    return false
+end
+function CheckingSquadStuck(sg_wave_troops_team)
+	local time_wait = g_squad_stuck_delete_time
+	SGroup_CreateIfNotFound(sg_wave_troops_team)
+	if SGroup_IsUnderAttack(sg_wave_troops_team, false) == false then
+		if g_table_squad_stuck_timer[sg_wave_troops_team] == nil then
+			g_table_squad_stuck_timer[sg_wave_troops_team] = 0
+		end
+		g_table_squad_stuck_timer[sg_wave_troops_team] = g_table_squad_stuck_timer[sg_wave_troops_team] + 1
+		if g_table_squad_stuck_timer[sg_wave_troops_team] >= time_wait then
+			SGroup_DestroyAllSquads(sg_wave_troops_team)
+			g_table_squad_stuck_timer[sg_wave_troops_team] = 0
+		end
+	else
+		g_table_squad_stuck_timer[sg_wave_troops_team] = 0
+	end		
+end
+function SpawnDebugArmy()
+	if g_debug_on then
+		Util_CreateSquadsAtMarkerEx(g_player_1, "sg_debug", "tau_hammerhead_gunship_squad", "mkr_start_drone", 5,1)
+	end
+end	
+function PrintDebug(info)
+	if g_debug_on then
+		print(info)
+	end
+end
+function DebugPrintInfoAboutVariables()
+	local variables = {
+		count_reinforcements=g_count_reinforcements,
+		timer_wave_eldar_attack=g_timer_wave_eldar_attack,
+		interval_wave_eldar_attack=g_interval_wave_eldar_attack,
+		count_eldar_waves=g_count_eldar_waves,
+		enable_reinforcements=g_enable_reinforcements,
+		is_first_attack_was=g_is_first_attack_was,
+		enable_eldar_wave=g_enable_eldar_wave,
+		sg_eldar_wave=g_sg_eldar_wave,
+		debug_on=g_debug_on,
+	}
+	if g_debug_on then
+		for key, var in ipairs(variables) do
+			PrintDebug(tostring(key).."="..tostring(var))
+		end
+	end
+end
+function Debug()
+	if g_debug_on then
+		FOW_RevealAll()	
+	end
+end
+function DestroyAll(mkr_sg, mkr_eg)
+    local i1 = 0
+    local eg = "rjgrfjlrefvrfgftgb"
+    local sg = "brjrfgbkfgnf3243re"
+    if (Marker_Exists(mkr_eg, "basic_marker")) then
+        for i1 = 1, World_GetPlayerCount() do
+            Player_GetAllEntitiesNearMarker(World_GetPlayerAt(i1 - 1), eg, mkr_eg)
+            EGroup_DestroyAllEntities(eg)
+            EGroup_Destroy(eg)
+        end
+    else
+        print("<Berkyt's Map> (Error) Can't remove entities because special marker not exists!")
+    end
+    if (Marker_Exists(mkr_sg, "basic_marker")) then
+        for i1 = 1, World_GetPlayerCount() do
+            Player_GetAllSquadsNearMarker(World_GetPlayerAt(i1 - 1), sg, mkr_sg)
+            SGroup_DestroyAllSquads(sg)
+            SGroup_Destroy(sg)
+        end
+    else
+        print("<Berkyt's Map> (Error) Can't remove squads because special marker not exists!")
+    end
+end

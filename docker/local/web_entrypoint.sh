@@ -14,5 +14,8 @@ if not User.objects.filter(username='superadmin').exists():
     print('Superuser created')
 EOF
 
+python manage.py generateroles
+python manage.py setupstorage
+
 # Запустить команду из CMD
 exec "$@"

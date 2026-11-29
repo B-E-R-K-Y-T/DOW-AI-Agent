@@ -29,6 +29,7 @@ urlpatterns = [
     path('api/auth/token/verify/', TokenVerifyView.as_view(), name='token_verify'),
     path('api/', include('apps.api.urls')),
     path('', include('django_prometheus.urls')),
+    path('celery-results/', include('django_celery_results.urls')),
     path(
         'health/',
         HealthCheckView.as_view(

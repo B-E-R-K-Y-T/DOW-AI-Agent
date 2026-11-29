@@ -16,6 +16,108 @@ services:
     restart: unless-stopped
     networks:
       - dow-ai-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  celery:
+    build:
+      context: ../..
+      dockerfile: docker/local/Dockerfile
+    container_name: dow-ai-celery_worker
+    env_file:
+      - ../../.env
+    environment:
+      - IS_CELERY=True
+    depends_on:
+      - dow-ai-api
+      - postgres
+    volumes:
+      - ../../:/app # В продакшене лучше убрать
+    command: celery -A config worker --pool=solo --loglevel=info
+    restart: unless-stopped
+    networks:
+      - dow-ai-network
+
+  celery-beat:
+    build:
+      context: ../..
+      dockerfile: docker/local/Dockerfile
+    container_name: dow-ai-celery_beat
+    environment:
+      - IS_CELERY=True
+    env_file:
+      - ../../.env
+    depends_on:
+      - dow-ai-api
+      - postgres
+    volumes:
+      - ../../:/app # В продакшене лучше убрать
+    command: celery -A config beat -l info
+    restart: unless-stopped
+    networks:
+      - dow-ai-network
+
+  flower:
+    image: mher/flower:2.1
+    container_name: dow-ai-flower
+    environment:
+      - CELERY_BROKER_URL=redis://dow-ai-redis:6379/0
+      - FLOWER_PORT=5555
+      - FLOWER_PERSISTENT=True
+      - FLOWER_DB=/data/flower.db
+    ports:
+      - "5555:5555"
+    depends_on:
+      - celery
+      - celery-beat
+    volumes:
+      - flower_data:/data
+    restart: unless-stopped
+    networks:
+      - dow-ai-network
+
+  redis:
+    image: redis:8.12.0-alpine
+    container_name: dow-ai-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - dow-ai-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: dow-ai-postgres
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-dow_ai}
+      - POSTGRES_USER=${POSTGRES_USER:-dow_ai}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-dow_ai_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dow_ai} -d ${POSTGRES_DB:-dow_ai}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - dow-ai-network
+
+volumes:
+  redis_data:
+  flower_data:
+  postgres_data:
 
 networks:
  dow-ai-network:

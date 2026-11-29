@@ -53,7 +53,9 @@ INSTALLED_APPS = [
     'django_prometheus',
     'easyaudit',
     'health_check',
+    'django_celery_results',
     'apps.accounts',
+    'apps.ai_workflows',
     'apps.api',
     'django_cleanup.apps.CleanupConfig',
 ]
@@ -113,6 +115,10 @@ DATABASES = {
         'PORT': config('DB_PORT', default=''),
     }
 }
+LANGGRAPH_DB_URL = config(
+    'LANGGRAPH_DB_URL',
+    default=f'postgresql://{DATABASES["default"]["USER"]}:{DATABASES["default"]["PASSWORD"]}@{DATABASES["default"]["HOST"]}:{DATABASES["default"]["PORT"]}/{DATABASES["default"]["NAME"]}',
+)
 
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
@@ -318,6 +324,13 @@ SPECTACULAR_SETTINGS = {
 CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', default='http://localhost:3000,http://127.0.0.1:3000', cast=Csv())
 CORS_ALLOW_CREDENTIALS = config('CORS_ALLOW_CREDENTIALS', default=True, cast=bool)
 
+CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://dow-ai-redis:6379/0', cast=str)
+CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='django-db', cast=str)
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+
 # Django Debug Toolbar settings
 if DEBUG:
     import socket
@@ -334,3 +347,7 @@ if DEBUG:
         r'^http://localhost:\d+$',
         r'^http://127\.0\.0\.1:\d+$',
     ]
+
+MAIN_MODEL_NAME = config('MAIN_MODEL_NAME', default='mistral:instruct', cast=str)
+MAIN_MODEL_BASE_URL = config('MAIN_MODEL_BASE_URL', default='http://username:password@localhost:11434', cast=str)
+MAIN_MODEL_TEMPERATURE = config('MAIN_MODEL_TEMPERATURE', default=0.4, cast=float)

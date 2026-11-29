@@ -1,0 +1,47 @@
+-- BERKYT AI Win Condition
+-- It's needs to disable all another win conditions to fix any errors
+-- By BERKYT
+
+function bm_init()
+	print("<BERKYT AI> Initing BERKYT AI Scar... ")
+	bm_deleteHq()
+	print("<BERKYT AI> Success")
+end
+
+function bm_deleteHq()
+
+	local i1 = 0
+	local eg = "rjgrfjlrefvrfgftgb"
+	local sg = "brjrfgbkfgnf3243re"
+	
+	if (Marker_Exists("mkr_BERKYT_script_deleteEntities", "basic_marker")) then
+		
+		for i1 = 1, World_GetPlayerCount() do
+			
+			Player_GetAllEntitiesNearMarker(World_GetPlayerAt(i1 - 1), eg, "mkr_BERKYT_script_deleteEntities")
+			
+			EGroup_DestroyAllEntities(eg)
+			EGroup_Destroy(eg)
+		end
+		
+	else
+		print("<BERKYT AI> (Error) Can't remove entities because special marker not exists!")
+	end
+	
+	if (Marker_Exists("mkr_BERKYT_script_deleteSquads", "basic_marker")) then
+		
+		for i1 = 1, World_GetPlayerCount() do
+			
+			Player_GetAllSquadsNearMarker(World_GetPlayerAt(i1 - 1), sg, "mkr_BERKYT_script_deleteSquads")
+			
+			SGroup_DestroyAllSquads(sg)
+			SGroup_Destroy(sg)
+		end
+		
+	else
+		print("<BERKYT AI> (Error) Can't remove squads because special marker not exists!")
+	end
+	
+end
+
+Scar_AddInit(bm_init)

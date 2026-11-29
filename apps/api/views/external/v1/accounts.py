@@ -3,7 +3,7 @@ from typing import Final
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from drf_spectacular.utils import extend_schema
-from rest_framework import permissions, generics
+from rest_framework import generics, permissions
 
 from apps.accounts.serializers import UserSerializer
 
