@@ -23,7 +23,7 @@ from apps.ai_workflows.serializers import (
     WorkflowAsyncTask,
     WorkflowConfigSerializer,
 )
-from apps.ai_workflows.tasks.workflow import resume_workflow_by_user_task, start_workflow_by_user_task
+from apps.ai_workflows.tasks.workflow import resume_workflow_by_thread_id_task, start_workflow_by_user_task
 from apps.api.filters import WorkflowConfigFilterSet
 
 logger = structlog.get_logger()
@@ -70,7 +70,7 @@ class WorkflowConfigModelViewSet(RoleBasedFilterQuerySetMixin, viewsets.ModelVie
         serializer_in.is_valid(raise_exception=True)
         thread_id = serializer_in.validated_data['thread_id']
         answer = serializer_in.validated_data['answer']
-        async_result: AsyncResult = resume_workflow_by_user_task.delay(instance.type, answer, thread_id)
+        async_result: AsyncResult = resume_workflow_by_thread_id_task.delay(instance.type, answer, thread_id)
         serializer = WorkflowAsyncTask({'task_id': async_result.id, 'thread_id': thread_id})
 
         return Response(serializer.data, status=status.HTTP_202_ACCEPTED)

@@ -27,7 +27,7 @@ def start_workflow_by_user(strategy: WorkflowConfig.WorkflowType, user_id: int, 
     return starter.start(user)
 
 
-def resume_workflow_by_user(strategy: WorkflowConfig.WorkflowType, answer: str, thread_id: uuid.UUID):
+def resume_workflow_by_thread_id(strategy: WorkflowConfig.WorkflowType, answer: str, thread_id: uuid.UUID):
     starter_cls = get_workflow_starter_cls(strategy)
     starter = starter_cls(thread_id=thread_id)
 
