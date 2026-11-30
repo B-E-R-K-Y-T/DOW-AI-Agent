@@ -11,8 +11,8 @@ User: AbstractUser = get_user_model()
 
 
 class WorkflowAsyncTask(serializers.Serializer):
-    task_id = serializers.UUIDField()
     thread_id = serializers.UUIDField()
+    task_id = serializers.UUIDField()
 
 
 class ResumeWorkflowSerializer(serializers.Serializer):
