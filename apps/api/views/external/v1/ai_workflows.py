@@ -61,7 +61,7 @@ class WorkflowConfigModelViewSet(RoleBasedFilterQuerySetMixin, viewsets.ModelVie
     @extend_schema(
         summary='Возобновить ИИ сценарий',
         request=ResumeWorkflowSerializer,
-        responses={status.HTTP_201_CREATED: WorkflowAsyncTask},
+        responses={status.HTTP_202_ACCEPTED: WorkflowAsyncTask},
     )
     @action(detail=True, methods=['post'])
     def resume(self, request: Request, pk=None):
