@@ -9,7 +9,7 @@ from apps.accounts.serializers import UserSerializer
 
 TAGS: Final[list[str]] = ['v1 - Users']
 
-User: AbstractUser = get_user_model()
+User: type[AbstractUser] = get_user_model()
 
 
 @extend_schema(summary='Получить данные о себе', tags=TAGS)

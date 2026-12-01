@@ -95,7 +95,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: dow-ai-postgres
     environment:
       - POSTGRES_DB=${POSTGRES_DB:-dow_ai}
@@ -104,7 +104,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dow_ai} -d ${POSTGRES_DB:-dow_ai}"]
       interval: 5s

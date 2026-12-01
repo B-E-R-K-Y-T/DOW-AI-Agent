@@ -76,16 +76,13 @@ class WorkflowConfigModelViewSet(RoleBasedFilterQuerySetMixin, viewsets.ModelVie
         return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
 
 
-class _GenericWorkflowModelViewSet(RoleBasedFilterQuerySetMixin, viewsets.ModelViewSet):
+@extend_schema(summary='Работа со сценариями создания миссий', tags=TAGS)
+class CreateScenarioWorkflowModelViewSet(RoleBasedFilterQuerySetMixin, viewsets.ModelViewSet):
     permission_classes = [checkers.IsDefaultUser | checkers.IsSystemAdmin]
+    serializer_class = CreateScenarioWorkflowSerializer
+    queryset = CreateScenarioWorkflow.objects.select_related('config')
     role_filter = RoleFilterMatcher()
 
     @role_filter.of(Roles.DEFAULT_USER)
     def filter_default_user(self, queryset: QuerySet[WorkflowConfig], user: AbstractUser):
         return queryset.filter(config__owner=user)
-
-
-@extend_schema(summary='Работа со сценариями создания миссий', tags=TAGS)
-class CreateScenarioWorkflowModelViewSet(_GenericWorkflowModelViewSet):
-    serializer_class = CreateScenarioWorkflowSerializer
-    queryset = CreateScenarioWorkflow.objects.select_related('config')
