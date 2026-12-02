@@ -66,7 +66,8 @@ class CreateScenarioWorkflowSerializer(serializers.ModelSerializer):
             'config_id',
             'scenario',
             'gameplay',
-            'video_scenario',
+            'intro',
+            'outro',
             'markers',
             'lua_functions',
         ]
