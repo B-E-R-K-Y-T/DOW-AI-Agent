@@ -26,4 +26,5 @@ langgraph~=1.2.23
 langchain-ollama~=1.2.0
 django-celery-results~=2.6.0
 langgraph-checkpoint-postgres~=3.2.1
+psycopg[binary]~=3.3.9
 psycopg-pool~=3.3.3

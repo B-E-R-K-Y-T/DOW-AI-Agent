@@ -6,7 +6,7 @@ from django.contrib.auth.models import AbstractUser
 from apps.ai_workflows.models.config import WorkflowConfig
 from apps.ai_workflows.service.workflows.runners import AbstractWorkflowRunner, CreateScenarioRunner
 
-User: AbstractUser = get_user_model()
+User: type[AbstractUser] = get_user_model()
 
 _strategy: dict[WorkflowConfig.WorkflowType, type[AbstractWorkflowRunner]] = {
     WorkflowConfig.WorkflowType.SCENARIO_CREATE: CreateScenarioRunner,

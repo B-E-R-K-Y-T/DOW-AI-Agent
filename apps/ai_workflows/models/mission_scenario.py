@@ -10,7 +10,8 @@ class CreateScenarioWorkflow(models.Model):
     config = models.ForeignKey('ai_workflows.WorkflowConfig', on_delete=models.CASCADE, related_name='create_scenarios')
     scenario = models.TextField(default='', blank=True, null=True)
     gameplay = models.TextField(default='', blank=True, null=True)
-    video_scenario = models.TextField(default='', blank=True, null=True)
+    intro = models.TextField(default='', blank=True, null=True)
+    outro = models.TextField(default='', blank=True, null=True)
 
     objects: ClassVar[QuerySet['CreateScenarioWorkflow']]
 
