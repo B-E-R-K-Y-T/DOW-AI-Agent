@@ -8,13 +8,13 @@ from apps.ai_workflows.service.workflows.runners import AbstractWorkflowRunner, 
 
 User: type[AbstractUser] = get_user_model()
 
-_strategy: dict[WorkflowConfig.WorkflowType, type[AbstractWorkflowRunner]] = {
+_strategies: dict[WorkflowConfig.WorkflowType, type[AbstractWorkflowRunner]] = {
     WorkflowConfig.WorkflowType.SCENARIO_CREATE: CreateScenarioRunner,
 }
 
 
 def get_workflow_starter_cls(strategy: WorkflowConfig.WorkflowType) -> type[AbstractWorkflowRunner]:
-    starter = _strategy[strategy]
+    starter = _strategies[strategy]
 
     return starter
 
